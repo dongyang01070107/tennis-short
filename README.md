@@ -11,7 +11,7 @@
 - 規則測試頁：<https://dongyang01070107.github.io/tennis-short/test.html>
 - 原始碼：<https://github.com/dongyang01070107/tennis-short>
 
-> GitHub Pages 啟用並完成首次發布後，上述頁面才可使用。Firebase Authentication 的授權網域也要加入 `dongyang01070107.github.io`。
+GitHub Pages 已從 `main` 分支根目錄發布。計分台登入前，請確認 Firebase Authentication 的已授權網域包含 `dongyang01070107.github.io`。
 
 ## 架構與一分的資料流程
 
@@ -75,4 +75,4 @@ Firebase Web `firebaseConfig` 會隨前端程式送到瀏覽器，屬於識別 F
 - 40:40 之後得分顯示「占先」，占先的人失分回到「平分」：由自動規則測試涵蓋；部署後觀眾頁驗收待回報。
 - 局數 3:3 自動進入搶七，分數改成 1、2、3：由自動規則測試涵蓋；部署後觀眾頁驗收待回報。
 
-版本：v3
+版本：v4
