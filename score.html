@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e493d">
+  <title>計分台｜網球短盤賽</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./score.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><h1 class="brand-name"><span class="brand-kicker">SCORER CONSOLE · MATCH 04</span>網球短盤賽｜計分台</h1></div>
+      <div class="header-meta"><span class="connection offline" id="connection">連線中</span><span id="signed-in-as"></span><button class="btn" id="logout" hidden>登出</button></div>
+    </div>
+  </header>
+  <main id="login-panel" class="login-shell">
+    <section class="login-card">
+      <span class="eyebrow">SCORER ACCESS</span>
+      <h2>計分員登入</h2>
+      <p>登入後管理賽程與即時比分。</p>
+      <form id="login-form">
+        <div class="field"><label for="email">電子郵件</label><input id="email" type="email" autocomplete="username" required></div>
+        <div class="field" style="margin-top:12px"><label for="password">密碼</label><input id="password" type="password" autocomplete="current-password" required></div>
+        <div id="login-error" class="notice error" hidden></div>
+        <button class="btn primary large" type="submit" style="margin-top:16px">登入計分台</button>
+      </form>
+      <p class="subtle" style="margin-top:16px">尚未設定 Firebase？先在 config.js 填入 Firebase Web app 設定。</p>
+    </section>
+  </main>
+  <main id="console" class="container" hidden>
+    <section class="hero" style="min-height:170px">
+      <div class="hero-content"><span class="eyebrow">SCORER CONSOLE</span><h2 id="tournament-name">網球短盤賽</h2><p>選場開賽、即時計分；每次得分都會保留一筆動作紀錄。</p></div>
+      <div class="hero-score">15·30·40</div>
+    </section>
+    <div id="status-message" class="notice" role="status" hidden></div>
+    <div id="offline-note" class="notice warning" hidden>離線中：所有計分按鈕已停用，重新連線後即可繼續。</div>
+    <div class="section-title"><div><h2>賽程管理</h2><p>循環賽共 6 場；6 場結束後依排名產生決賽。</p></div></div>
+    <section class="card">
+      <div class="form-row">
+        <div class="field"><label for="match-select">選擇未開始的比賽</label><select id="match-select"></select></div>
+        <div class="field" style="flex:0 1 170px"><label for="court-select">指定場地</label><select id="court-select"><option value="1">場地 1</option><option value="2">場地 2</option></select></div>
+        <button id="start-match" class="btn primary">開始比賽</button>
+      </div>
+      <div id="match-list" class="grid two" style="margin-top:16px"></div>
+      <div class="actions" style="margin-top:16px">
+        <button id="generate-final" class="btn primary" hidden>產生決賽</button>
+        <button id="reset-demo" class="btn danger">重設示範資料</button>
+      </div>
+      <div id="reset-confirm" class="confirm-box" hidden>
+        <strong>要重設整場示範賽事嗎？</strong>
+        <p>這會重新建立 4 隊與 6 場循環賽，並清除所有比分紀錄及場地指派。</p>
+        <div class="actions"><button id="confirm-reset" class="btn danger">確認重設</button><button id="cancel-reset" class="btn">取消</button></div>
+      </div>
+    </section>
+    <div class="section-title"><div><h2>即時計分</h2><p>完成一場後，場地會自動釋放。</p></div></div>
+    <section class="score-layout">
+      <div id="active-matches" class="game-list"></div>
+      <div id="scoring-panel" class="card">
+        <div class="empty">選擇一場進行中的比賽即可計分。</div>
+      </div>
+    </section>
+    <section id="reopen-panel" class="card" style="margin-top:16px" hidden></section>
+  </main>
+  <script>
+    if (location.protocol === "file:") {
+      const connection = document.querySelector("#connection");
+      connection.textContent = "請用 HTTP 開啟";
+      connection.classList.add("offline");
+      const error = document.querySelector("#login-error");
+      error.textContent = "目前是直接開啟檔案，Firebase 模組無法載入。請在專案資料夾啟動本機伺服器，再開 http://127.0.0.1:8765/score.html。";
+      error.hidden = false;
+      document.querySelector("#login-form button[type=submit]").disabled = true;
+    }
+  </script>
+  <footer class="footer">視傳四勤 121253015 陳冬昀 · <a id="source-link" href="https://github.com/dongyang01070107/tennis-short">原始碼</a> · v3</footer>
+</body>
+</html>

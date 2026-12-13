@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 4 題〈網球短盤賽〉規則測試</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.55 system-ui, sans-serif; background: #f3f6f8; color: #152532; }
+    body { max-width: 900px; margin: 36px auto; padding: 0 20px; }
+    h1 { margin-bottom: 4px; } .summary { color: #52616c; margin-top: 0; }
+    #totals { padding: 14px 16px; border-radius: 10px; background: white; font-weight: 700; margin: 20px 0; }
+    ol { list-style: none; padding: 0; display: grid; gap: 10px; }
+    li { background: white; border-left: 5px solid #2d936c; border-radius: 8px; padding: 12px 16px; }
+    li.fail { border-color: #c84242; } .status { font-weight: 700; margin-right: 8px; }
+    pre { white-space: pre-wrap; margin: 8px 0 0; color: #8d2323; }
+  </style>
+</head>
+<body>
+  <h1>第 4 題〈網球短盤賽〉</h1>
+  <p class="summary">自動執行規則測試</p>
+  <div id="totals" role="status">測試執行中…</div>
+  <ol id="results"></ol>
+  <script type="module">
+    import { ACTIONS, replay, canApply, describe, standings, roundRobin } from "./rules.js";
+    const { A_POINT: A, B_POINT: B, A_TIEBREAK_POINT: TA, B_TIEBREAK_POINT: TB } = ACTIONS;
+    const tests = [];
+    const assert = (name, run) => tests.push({ name, run });
+    const eq = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected);
+    const repeat = (action, count) => Array.from({ length: count }, () => action);
+    const gameA = [...repeat(A, 4)];
+    const sixGames = [...repeat(A, 4), ...repeat(B, 4), ...repeat(A, 4), ...repeat(B, 4), ...repeat(A, 4), ...repeat(B, 4)];
+    const match = (teamA, teamB, winner, gamesA, gamesB) => ({ teamA, teamB, winner, games: { A: gamesA, B: gamesB }, completed: true });
+    const check = (actual, expected, message = "") => {
+      if (!eq(actual, expected)) throw new Error(`${message}\n預期值：${JSON.stringify(expected)}\n實際值：${JSON.stringify(actual)}`);
+    };
+
+    assert("比分顯示 15、30、40，不是 1、2、3", () => {
+      check([replay([A]).display.A, replay(repeat(A, 2)).display.A, replay(repeat(A, 3)).display.A], ["15", "30", "40"]);
+      check(describe(replay([A, B])), "局數 0:0｜15:15");
+    });
+    assert("40:40 之後得分顯示「占先」，占先的人失分回到「平分」", () => {
+      const deuce = replay([...repeat(A, 3), ...repeat(B, 3)]);
+      const adv = replay([...repeat(A, 3), ...repeat(B, 3), A]);
+      const back = replay([...repeat(A, 3), ...repeat(B, 3), A, B]);
+      check(deuce.display, { A: "平分", B: "平分", label: "局分" });
+      check(adv.display, { A: "占先", B: "平分", label: "局分" });
+      check(back.display, { A: "平分", B: "平分", label: "局分" });
+    });
+    assert("局數 3:3 自動進入搶七，分數改成 1、2、3", () => {
+      const state = replay(sixGames);
+      check([state.phase, state.score.games, state.display], ["tiebreak", { A: 3, B: 3 }, { A: "0", B: "0", label: "搶七" }]);
+      const tb = replay([...sixGames, TA, TB, TA]);
+      check([tb.display.A, tb.display.B, describe(tb)], ["2", "1", "搶七 2:1（局數 3:3）"]);
+    });
+    assert("一場完整比賽從頭打到結束", () => {
+      const state = replay([...repeat(A, 4), ...repeat(A, 4), ...repeat(A, 4), ...repeat(A, 4)]);
+      check([state.score.games, state.completed, state.winner, state.winMethod], [{ A: 4, B: 0 }, true, "A", "four_games"]);
+    });
+    assert("A 連續拿下 4 局，B 一局也沒贏，最後 A 獲勝，局數 4:0", () => {
+      const state = replay(repeat(A, 16));
+      check([state.completed, state.winner, state.score.games], [true, "A", { A: 4, B: 0 }]);
+    });
+    assert("結束後不能再計分", () => {
+      const done = replay([...repeat(A, 4), ...repeat(A, 4), ...repeat(A, 4), ...repeat(A, 4)]);
+      check(canApply(done, A), { ok: false, reason: "比賽已結束，不能再計分" });
+    });
+    assert("復原上一步（包含復原「剛好結束比賽的那一步」）", () => {
+      const events = [...repeat(A, 4), ...repeat(A, 4), ...repeat(A, 4), ...repeat(A, 4)];
+      const done = replay(events), undone = replay(events.slice(0, -1));
+      check([done.completed, undone.completed, undone.score.games, undone.score.points], [true, false, { A: 3, B: 0 }, { A: 3, B: 0 }]);
+    });
+    assert("排名比序：勝場優先", () => {
+      const rows = standings(["A", "B", "C", "D"], [match("A", "B", "A", 4, 0), match("A", "C", "A", 4, 3)]);
+      check(rows[0] && [rows[0].rank, rows[0].team, rows[0].wins], [1, "A", 2]);
+    });
+    assert("排名比序：同勝場以同組對戰勝場優先", () => {
+      const ms = [match("A", "B", "A", 4, 3), match("A", "C", "C", 3, 4), match("B", "C", "B", 4, 3)];
+      const rows = standings(["A", "B", "C", "D"], ms);
+      check(rows.slice(0, 3).map(x => [x.team, x.wins, x.headToHeadWins]), [["A", 1, 1], ["B", 1, 1], ["C", 1, 1]]);
+    });
+    assert("排名比序：對戰同勝場後以局差、總得局、輸入順序排序", () => {
+      const ms = [match("A", "B", "A", 4, 0), match("B", "C", "B", 4, 0), match("C", "A", "C", 4, 3)];
+      const rows = standings(["A", "B", "C", "D"], ms);
+      check(rows.slice(0, 3).map(x => [x.team, x.gameDifference, x.gamesWon]), [["A", 3, 7], ["B", 0, 4], ["C", -3, 4]]);
+      const equalDiff = [
+        match("A", "B", "A", 4, 3), match("A", "C", "C", 3, 4), match("A", "D", "A", 4, 2),
+        match("B", "C", "B", 4, 2), match("B", "D", "B", 4, 3), match("C", "D", "C", 4, 1),
+      ];
+      const equalDiffRows = standings(["D", "C", "B", "A"], equalDiff);
+      check(equalDiffRows.map(x => [x.team, x.wins, x.gamesWon, x.gameDifference, x.headToHeadWins]), [["B", 2, 11, 2, 1], ["A", 2, 11, 2, 1], ["C", 2, 10, 2, 1], ["D", 0, 6, -6, 0]]);
+      const inputOrder = standings(["D", "C", "B", "A"], []);
+      check(inputOrder.map(x => x.team), ["D", "C", "B", "A"]);
+    });
+    assert("只將已結束的循環賽納入排名", () => {
+      const rows = standings(["A", "B", "C", "D"], [match("A", "B", "A", 4, 2), { teamA: "C", teamB: "D", completed: false }]);
+      check(rows.map(x => [x.team, x.played, x.wins, x.losses]), [["A", 1, 1, 0], ["C", 0, 0, 0], ["D", 0, 0, 0], ["B", 1, 0, 1]]);
+    });
+    assert("搶七須先到 7 分且領先 2 分", () => {
+      const sevenAll = [...sixGames, ...Array.from({ length: 7 }, () => [TA, TB]).flat()];
+      const atEightSeven = [...sevenAll, TA];
+      const eightAll = [...atEightSeven, TB];
+      const nineEight = [...eightAll, TA];
+      const won = [...nineEight, TA];
+      check([replay(sevenAll).completed, replay(atEightSeven).completed, replay(eightAll).completed, replay(nineEight).completed, replay(won).completed], [false, false, false, false, true]);
+      check(replay(won).score.games, { A: 4, B: 3 });
+    });
+    assert("搶七獲勝以 4:3 結束，觀眾顯示仍使用搶七數字", () => {
+      const events = [...sixGames, ...repeat(TA, 7)];
+      const done = replay(events);
+      check([done.score.games, done.winner, done.winMethod, describe(done)], [{ A: 4, B: 3 }, "A", "tiebreak", "比賽結束｜A 方獲勝（4:3）"]);
+    });
+    assert("一般局和搶七不能混用計分動作", () => {
+      check([canApply(replay([]), TA).ok, canApply(replay(sixGames), A).ok], [false, false]);
+    });
+    assert("4 隊單循環產生 6 場且每組只相遇一次", () => {
+      const games = roundRobin(["A", "B", "C", "D"]);
+      check([games.length, new Set(games.map(g => [g.home, g.away].sort().join(""))).size], [6, 6]);
+    });
+
+    const list = document.querySelector("#results");
+    let passed = 0;
+    for (const test of tests) {
+      const item = document.createElement("li");
+      try {
+        test.run(); passed += 1; item.innerHTML = `<span class="status">通過</span>${test.name}`;
+      } catch (error) {
+        item.className = "fail";
+        item.innerHTML = `<span class="status">沒通過</span>${test.name}`;
+        const details = document.createElement("pre"); details.textContent = error.message; item.append(details);
+      }
+      list.append(item);
+    }
+    document.querySelector("#totals").textContent = `總計 ${tests.length} 項｜通過 ${passed} 項｜沒通過 ${tests.length - passed} 項`;
+  </script>
+</body>
+</html>
